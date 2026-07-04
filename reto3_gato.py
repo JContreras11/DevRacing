@@ -10,7 +10,7 @@ Uso:
   python3 reto3_gato.py                # busca tablero virgen y juega
   python3 reto3_gato.py --origin 530 590
 """
-import json, subprocess, sys, urllib.request
+import json, subprocess, sys, time, urllib.error, urllib.request
 
 BASE = "https://www.frontpage.sh/api/million"
 EMAIL = "printgostartup@gmail.com"
@@ -20,14 +20,26 @@ O_COLOR = "#007aff"  # bot
 LINES = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
 
 
+def _open(req):
+    # retry en 429 — el API rate-limitea
+    for wait in (0, 3, 8, 15):
+        if wait:
+            time.sleep(wait)
+        try:
+            return json.load(urllib.request.urlopen(req))
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+    raise SystemExit("rate limit persistente, espera un poco")
+
+
 def get(url):
-    return json.load(urllib.request.urlopen(url))
+    return _open(url)
 
 
 def post(url, body):
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                 headers={"content-type": "application/json"})
-    return json.load(urllib.request.urlopen(req))
+    return _open(urllib.request.Request(url, data=json.dumps(body).encode(),
+                                        headers={"content-type": "application/json"}))
 
 
 def cells(ox, oy):
@@ -37,9 +49,12 @@ def cells(ox, oy):
 def find_virgin_board(start=(530, 590)):
     grid = get(f"{BASE}/grid")
     occ = {(p["x"], p["y"]) for p in grid["pixels"]}
-    for oy in range(start[1], 1000 - 3 * SPACING):
-        for ox in range(start[0], 1000 - 3 * SPACING):
-            if all(c not in occ for c in cells(ox, oy)):
+    span = 2 * SPACING + 1
+    for oy in range(start[1], 1000 - span - 2):
+        for ox in range(start[0], 1000 - span - 2):
+            # región completa libre (con margen 2) — no entrelazar con otros tableros
+            if all((ox + dx, oy + dy) not in occ
+                   for dy in range(-2, span + 2) for dx in range(-2, span + 2)):
                 return ox, oy
     raise SystemExit("no hay tablero virgen")
 
