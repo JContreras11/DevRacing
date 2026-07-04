@@ -5,27 +5,20 @@ Label = censo vivo del canvas: pixeles vendidos, % y libres.
 Cada corrida re-compra el pixel para actualizar el label (precio dobla — usar con cabeza).
 Uso: python3 reto2_census.py [--dry]
 """
-import json, subprocess, sys, urllib.request
+import json, subprocess, sys
+
+from reto3_gato import get, post  # con retry anti-429
 
 BASE = "https://www.frontpage.sh/api/million"
 X, Y = 999, 999
 EMAIL = "printgostartup@gmail.com"
 
 
-def get(url):
-    return json.load(urllib.request.urlopen(url))
-
-
-def post(url, body):
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                 headers={"content-type": "application/json"})
-    return json.load(urllib.request.urlopen(req))
-
-
 def main():
     grid = get(f"{BASE}/grid")
     sold, total = grid["sold"], grid["total"]
-    label = f"último pixel: {sold:,} vendidos · {total - sold:,} libres ({100 * sold / total:.2f}%)"
+    label = (f"último pixel · Jesus Contreras · {sold:,} vendidos · "
+             f"{total - sold:,} libres ({100 * sold / total:.2f}%)")
     me = get(f"{BASE}/pixel?x={X}&y={Y}")
     print(f"pixel actual: owned={me['owned']} next=${me['nextPriceUsd']}")
     print(f"label nuevo: {label}")
